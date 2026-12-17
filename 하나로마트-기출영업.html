@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d3e">
 <title>하나로마트 기출 영업</title>
 <meta name="claude:search" content="유통관리사 3급 필기 기출문제 450문제로 만든 마트 계산대 배경의 문제 풀이 게임입니다. 손님이 묻는 기출문제에 보기 다섯 개 중 답을 고르고, 틀리면 한 번 더 기회가 있으며 보기별 해설을 봅니다. 손그림 느낌의 캐릭터와 진열대가 있는 퀴즈 게임, 모의고사와 오답 노트 모드가 있습니다.">
 <style>
@@ -13,7 +14,7 @@
   --font: "Pretendard", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #efe6d4; color: var(--ink); font-family: var(--font); word-break: keep-all; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; background: #efe6d4; color: var(--ink); font-family: var(--font); word-break: keep-all; }
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 button { font: inherit; cursor: pointer; }
 
@@ -85,10 +86,68 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
 #toast.on { opacity: 1; }
 
 @media (max-width: 900px) {
-  #ask { left: 2vw; right: 2vw; width: auto; top: 38vh; }
-  .modes { grid-template-columns: 1fr; }
+  #hud { top: 6px; left: 6px; right: 6px; gap: 4px; flex-wrap: nowrap; }
+  .pill { font-size: 13px; padding: 4px 8px; white-space: nowrap; }
+  #hud-mode, #hud-combo { display: none; }
+  #btn-sound, #btn-quit { min-height: 32px; }
+  #btn-sound { margin-left: auto; }
+  #ask { left: 0; right: 0; width: auto; top: 30dvh; bottom: 0; border-radius: 18px 18px 0 0; border-width: 3px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); font-size: 16px; }
+  #ask-stem { font-size: 17px; margin: 8px 0; }
+  #ask-box { font-size: 15px; }
+  #ask-choices button { font-size: 16px; padding: 12px; min-height: 52px; }
+  #review-list .why { font-size: 14px; }
+  #btn-next { font-size: 18px; padding: 14px; }
+  #start { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; border: 0; padding: 18px 16px 24px; top: 0; left: 0; transform: none; }
+  #start h1 { font-size: 27px; }
+  #start .how { font-size: 15px; }
+  .modes { grid-template-columns: 1fr; gap: 8px; }
   .exam-pick { grid-row: auto; }
-  .pill { font-size: 14px; padding: 3px 10px; }
+  .mode { font-size: 17px; min-height: 56px; }
+  .exam-pick select, .exam-pick button { min-height: 44px; }
+  .opt input { width: 20px; height: 20px; vertical-align: middle; }
+  #result { width: 100vw; max-height: 100dvh; height: 100dvh; top: 0; left: 0; transform: none; border-radius: 0; border: 0; padding: 20px 16px 28px; font-size: 16px; }
+  #result h2 { font-size: 24px; }
+  .row button { min-height: 52px; }
+  #toast { top: 48px; max-width: 92vw; text-align: center; }
+}
+/* 휴대폰 가로: 왼쪽 손님 장면, 오른쪽 문제 */
+@media (max-height: 500px) and (orientation: landscape) {
+  #hud { top: 4px; left: 6px; right: 6px; gap: 4px; flex-wrap: nowrap; }
+  .pill { font-size: 13px; padding: 3px 9px; white-space: nowrap; }
+  #hud-mode { display: none; }
+  #hud-combo { display: block; }
+  #hud-combo[hidden] { display: none !important; }
+  #btn-sound, #btn-quit { min-height: 30px; }
+  #ask { left: 38vw; right: 0; width: auto; top: 38px; bottom: 0; border-radius: 14px 0 0 0; border-width: 3px 0 0 3px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) 12px; padding-right: calc(12px + env(safe-area-inset-right)); font-size: 15px; }
+  .ask-head { font-size: 13px; }
+  #ask-src { font-size: 12px; }
+  #ask-stem { font-size: 16px; margin: 6px 0; line-height: 1.35; }
+  #ask-box { font-size: 14px; padding: 6px 10px; margin-bottom: 6px; }
+  #ask-choices { gap: 5px; }
+  #ask-choices button { font-size: 15px; padding: 7px 10px; min-height: 44px; line-height: 1.3; }
+  #ask-status { font-size: 14px; margin-top: 6px; }
+  #review-verdict { margin: 6px 0; padding: 5px 10px; font-size: 15px; }
+  #review-list li { padding: 5px 10px; }
+  #review-list .why { font-size: 13px; }
+  #btn-next { font-size: 17px; padding: 10px; margin-top: 6px; }
+  #start, #result { width: 100vw; height: 100dvh; max-height: 100dvh; top: 0; left: 0; transform: none; border-radius: 0; border: 0;
+    padding: 12px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+  #start h1 { font-size: 24px; }
+  #start .sub { font-size: 13px; margin-bottom: 6px; }
+  #start .how { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
+  .modes { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .exam-pick { grid-row: span 2; }
+  .mode { font-size: 16px; padding: 8px 10px; min-height: 52px; }
+  .mode span { font-size: 12px; }
+  .opt { margin-top: 8px; font-size: 14px; }
+  .foot { font-size: 12px; }
+  #result { font-size: 15px; }
+  #result h2 { font-size: 22px; }
+  #result-stars { font-size: 24px; }
+  #result-lines { line-height: 1.5; margin: 6px 0; }
+  .row button { min-height: 46px; font-size: 16px; padding: 8px; }
+  #toast { top: 42px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
@@ -100,10 +159,10 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
 <header id="hud" hidden>
   <div class="pill" id="hud-mode"></div>
   <div class="pill" id="hud-count"></div>
-  <div class="pill" id="hud-hearts" title="손님 만족"></div>
+  <div class="pill" id="hud-hearts" title="손님 만족" aria-label="손님 만족 하트"></div>
   <div class="pill" id="hud-score"></div>
   <div class="pill" id="hud-combo" hidden></div>
-  <button class="pill btn" id="btn-sound" type="button">소리 켜짐</button>
+  <button class="pill btn" id="btn-sound" type="button" aria-label="소리 켜기/끄기">🔊</button>
   <button class="pill btn" id="btn-quit" type="button">그만하기</button>
 </header>
 
@@ -371,7 +430,7 @@ window.Art = function Art(g) {
     : st.mode === 'wrong' ? '오답 손님' : `${st.mode.slice(8)} 손님`;
 
   // ---------- 화면 전환 ----------
-  function show(id) { for (const s of ['start', 'ask', 'result']) $(s).hidden = s !== id; $('hud').hidden = id === 'start'; }
+  function show(id) { for (const s of ['start', 'ask', 'result']) $(s).hidden = s !== id; $('hud').hidden = id !== 'ask'; }
 
   function start(setup) {
     const run = makeRun(setup);
@@ -416,7 +475,7 @@ window.Art = function Art(g) {
       b.append(num, tx); b.addEventListener('click', () => pick(i + 1));
       li.append(b); ol.append(li);
     });
-    $('ask-choices').hidden = false;
+    $('ask-choices').hidden = false; $('ask-status').hidden = false;
     $('ask-status').textContent = '손님의 질문에 맞는 답을 고르세요. (숫자 키 1~5)'; $('ask-status').className = '';
     $('ask-review').hidden = true; $('btn-next').hidden = true;
     $('ask').scrollTop = 0;
@@ -430,10 +489,10 @@ window.Art = function Art(g) {
     $('hud-mode').textContent = modeName(S.setup);
     $('hud-count').textContent = `손님 ${Math.min(S.idx + 1, S.qs.length)}/${S.qs.length}`;
     $('hud-hearts').hidden = S.hearts === null;
-    if (S.hearts !== null) $('hud-hearts').textContent = `손님 만족 ${'♥'.repeat(S.hearts)}${'♡'.repeat(HEARTS - S.hearts)}`;
-    $('hud-score').textContent = `매출 ${S.score.toLocaleString('ko-KR')}점`;
+    if (S.hearts !== null) $('hud-hearts').textContent = `${'♥'.repeat(S.hearts)}${'♡'.repeat(HEARTS - S.hearts)}`;
+    $('hud-score').textContent = `${S.score.toLocaleString('ko-KR')}점`;
     $('hud-combo').hidden = S.combo < 2; $('hud-combo').textContent = `연속 정답 ${S.combo}`;
-    $('btn-sound').textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+    $('btn-sound').textContent = muted ? '🔇' : '🔊';
   }
 
   function pick(n) {
@@ -496,7 +555,7 @@ window.Art = function Art(g) {
       const why = document.createElement('div'); why.className = 'why'; why.textContent = q.why?.[i] ?? '해설이 없는 문제예요.';
       li.append(head, why); list.append(li);
     });
-    $('ask-status').textContent = ''; $('ask-review').hidden = false;
+    $('ask-status').textContent = ''; $('ask-status').hidden = true; $('ask-review').hidden = false;
     const last = S.idx + 1 >= S.qs.length || (S.hearts !== null && S.hearts <= 0);
     $('btn-next').textContent = last ? '영업 결과 보기 (Enter)' : '다음 손님 맞이하기 (Enter)';
     $('btn-next').hidden = false;
@@ -510,7 +569,7 @@ window.Art = function Art(g) {
     const closed = S.hearts !== null && S.hearts <= 0 && S.idx + 1 < S.qs.length;
     const acc = S.qs.length ? firstN / S.qs.length : 0;
     const stars = closed ? 0 : acc >= 0.9 ? 3 : acc >= 0.7 ? 2 : acc >= 0.5 ? 1 : 0;
-    $('result-title').textContent = closed ? '영업 종료… 손님 만족이 바닥났어요' : '영업 완료!';
+    $('result-title').textContent = closed ? '영업 종료… 손님 만족이 바닥났어요' : n < S.qs.length ? '영업을 중간에 마쳤어요' : '영업 완료!';
     $('result-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const lines = [
       `응대한 손님 ${n}명 / ${S.qs.length}명`,
@@ -518,7 +577,7 @@ window.Art = function Art(g) {
       `매출 ${S.score.toLocaleString('ko-KR')}점 · 최고 연속 정답 ${S.maxCombo}`,
     ];
     for (const sub of ['유통상식', '판매 및 고객관리']) {
-      const all = S.qs.filter((q) => q.subject === sub).length; if (!all) continue;
+      const all = R.filter((r) => r.subject === sub).length; if (!all) continue;
       const got = R.filter((r) => r.subject === sub && r.first).length;
       lines.push(`${sub}: ${got}/${all} (${Math.round((got / all) * 100)}점, 첫 번째 답 기준)`);
     }
@@ -568,7 +627,7 @@ window.Art = function Art(g) {
       b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 결과 보기';
       setTimeout(() => { delete b.dataset.armed; b.textContent = '그만하기'; }, 3000);
     });
-    $('btn-sound').addEventListener('click', () => { muted = !muted; save(STORE_MUTE, muted); if (S) renderHud(); else $('btn-sound').textContent = muted ? '소리 꺼짐' : '소리 켜짐'; });
+    $('btn-sound').addEventListener('click', () => { muted = !muted; save(STORE_MUTE, muted); if (S) renderHud(); else $('btn-sound').textContent = muted ? '🔇' : '🔊'; });
     window.addEventListener('keydown', (e) => {
       if (!S || $('ask').hidden) return;
       if (/^[1-5]$/.test(e.key) && !S.resolved) { pick(Number(e.key)); e.preventDefault(); }
@@ -585,14 +644,23 @@ window.Art = function Art(g) {
   function resize() {
     const dpr = window.devicePixelRatio || 1, W = window.innerWidth, H = window.innerHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    const narrow = W <= 900;
-    // 좁은 화면에서는 계산대 부분만 위쪽에 크게 보여 준다.
-    const view = narrow ? { x: 0, y: 230, w: 560, h: 490 } : { x: 0, y: 0, w: WORLD.w, h: WORLD.h };
-    const box = narrow ? { w: W, h: H * 0.38 } : { w: W, h: H };
-    cam.s = Math.max(box.w / view.w, box.h / view.h) * (narrow ? 1 : 1);
-    if (!narrow) cam.s = Math.max(W / WORLD.w, H / WORLD.h);
-    cam.ox = narrow ? (box.w - view.w * cam.s) / 2 - view.x * cam.s : 0;
-    cam.oy = narrow ? (box.h - view.h * cam.s) / 2 - view.y * cam.s : (H - WORLD.h * cam.s) / 2;
+    const landscape = H <= 500 && W > H, narrow = !landscape && W <= 900;
+    if (landscape) {
+      // 휴대폰 가로 화면: 왼쪽 38%에 계산대와 손님을 보여 준다(오른쪽은 문제 칸).
+      const view = { x: 20, y: 270, w: 480, h: 410 }, top = 38, boxW = W * 0.38, boxH = H - top;
+      cam.s = Math.min(boxW / view.w, boxH / view.h);
+      cam.ox = (boxW - view.w * cam.s) / 2 - view.x * cam.s;
+      cam.oy = top + (boxH - view.h * cam.s) / 2 - view.y * cam.s;
+    } else if (narrow) {
+      // 휴대폰 세로 화면: 위쪽 30%에 계산대와 손님만 보여 준다(아래는 문제 칸).
+      const view = { x: 20, y: 300, w: 480, h: 380 }, top = 40, boxH = H * 0.30 - top;
+      cam.s = Math.min(W / view.w, boxH / view.h);
+      cam.ox = (W - view.w * cam.s) / 2 - view.x * cam.s;
+      cam.oy = top + (boxH - view.h * cam.s) / 2 - view.y * cam.s;
+    } else {
+      cam.s = Math.max(W / WORLD.w, H / WORLD.h);
+      cam.ox = 0; cam.oy = (H - WORLD.h * cam.s) / 2;
+    }
     g.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * cam.ox, dpr * cam.oy);
   }
   window.addEventListener('resize', resize);
