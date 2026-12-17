@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2f7d3e">
-<title>하나로마트 기출 영업</title>
+<title>유통관리 실전 게임</title>
 <meta name="claude:search" content="유통관리사 3급 필기 기출문제 450문제로 만든 마트 계산대 배경의 문제 풀이 게임입니다. 손님이 묻는 기출문제에 보기 다섯 개 중 답을 고르고, 틀리면 한 번 더 기회가 있으며 보기별 해설을 봅니다. 손그림 느낌의 캐릭터와 진열대가 있는 퀴즈 게임, 모의고사와 오답 노트 모드가 있습니다.">
 <style>
 [hidden] { display: none !important; }
@@ -165,7 +165,22 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   .row button { min-height: 46px; font-size: 16px; padding: 8px; }
   #toast { top: 42px; }
 }
+#btn-resume { display: flex; flex-direction: column; gap: 2px; width: 100%; margin: 0 0 10px; padding: 12px 16px; border-radius: 14px; border: 3px solid var(--line);
+  background: #ffe9a8; font: inherit; text-align: left; cursor: pointer; min-height: 56px; }
+#btn-resume b { font-size: 20px; } #btn-resume span { font-size: 15px; }
+#pause { position: fixed; inset: 0; z-index: 9; background: rgba(40,30,20,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.pause-card { background: var(--paper); border: 4px solid var(--line); border-radius: 20px; padding: 18px 22px; width: min(420px, 94vw); text-align: center; max-height: 94dvh; overflow: auto; }
+.pause-card h2 { margin: 0 0 6px; font-size: 26px; }
+.pause-card p { margin: 4px 0; font-size: 16px; }
+.pause-card .pause-note { font-size: 14px; color: #6b5a48; margin-bottom: 12px; }
+.pause-card button { display: block; width: 100%; margin-top: 8px; min-height: 48px; border-radius: 12px; border: 3px solid var(--line); font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
+#btn-resume-now { background: var(--green); color: #fff; border-color: var(--green); }
+#btn-save-exit { background: #fff; }
+@media (max-height: 500px) and (orientation: landscape) { .pause-card { padding: 10px 16px; } .pause-card h2 { font-size: 20px; } .pause-card button { min-height: 40px; font-size: 16px; margin-top: 6px; } }
+
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+@media (max-width: 480px) { #btn-pause .wide { display: none; } #hud .pill { padding-left: 7px; padding-right: 7px; } }
 
 </style>
 </head>
@@ -179,20 +194,22 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   <div class="pill" id="hud-score"></div>
   <div class="pill" id="hud-combo" hidden></div>
   <button class="pill btn" id="btn-sound" type="button" aria-label="소리 켜기/끄기">🔊</button>
+  <button class="pill btn" id="btn-pause" type="button" aria-label="일시정지">⏸<span class="wide"> 쉬기</span></button>
   <button class="pill btn" id="btn-quit" type="button">그만하기</button>
 </header>
 
 <!-- 시작 화면 -->
 <section id="start" class="sheet">
-  <h1>하나로마트 기출 영업</h1>
+  <h1>유통관리 실전 게임</h1>
   <p class="sub">원통농협 하나로마트 · 실제 매장과 관계없는 가상의 교육용 상황입니다</p>
   <p class="how">계산대에 온 손님이 <b>유통관리사 3급 기출문제</b>를 물어봐요. 맞는 답을 골라 손님을 응대하세요.<br>
     틀리면 <b>한 번 더 기회</b>가 있고, 답이 정해지면 <b>보기마다 왜 맞고 틀리는지</b> 해설이 나와요.<br>
-    두 번 다 틀리면 손님이 실망해서 하트(손님 만족)가 하나 줄어요.<br>손님 <b>10명</b>을 응대하면 <b>다음 매장</b>으로! 동네 슈퍼 → 편의점 → 하나로마트 → 전통시장 → 옷가게 → 가구점 → 할인매장 → 백화점 (8단계)</p>
+    두 번 다 틀리면 손님이 실망해서 하트(손님 만족)가 하나 줄어요. 힘들면 <b>⏸ 쉬기</b>를 누르세요. 진행 상황은 <b>자동으로 저장</b>돼요.<br>손님 <b>10명</b>을 응대하면 <b>다음 매장</b>으로! 동네 슈퍼 → 편의점 → 하나로마트 → 전통시장 → 옷가게 → 가구점 → 할인매장 → 백화점 (8단계)</p>
+  <button id="btn-resume" type="button" hidden><b>▶ 이어하기</b><span id="resume-info"></span></button>
   <div class="modes">
-    <div class="mode stage-pick"><button id="btn-stage" type="button"><b>단계 영업 (매장 5곳)</b><span></span></button><div id="stage-list"></div></div>
-    <button class="mode" data-mode="subject-유통상식" type="button"><b>유통상식 손님만</b><span>유통상식 200문제 중 무작위 20명 · 하트 3개</span></button>
-    <button class="mode" data-mode="subject-판매 및 고객관리" type="button"><b>판매·고객관리 손님만</b><span>판매 및 고객관리 250문제 중 무작위 20명 · 하트 3개</span></button>
+    <div class="mode stage-pick"><button id="btn-stage" type="button"><b>단계 영업 (매장 8곳)</b><span></span></button><div id="stage-list"></div></div>
+    <button class="mode" data-mode="subject-유통상식" type="button"><b>유통상식 손님만</b><span>유통상식 200문제 중 무작위 10명 · 하트 3개</span></button>
+    <button class="mode" data-mode="subject-판매 및 고객관리" type="button"><b>판매·고객관리 손님만</b><span>판매 및 고객관리 250문제 중 무작위 10명 · 하트 3개</span></button>
     <div class="mode exam-pick"><b>실전 영업 (회차 선택)</b><span>한 회차 45문제를 순서대로 · 하트 없이 끝까지 · 합격 판정</span>
       <select id="exam-select" aria-label="회차 선택"></select>
       <button id="btn-exam" type="button">이 회차로 영업 시작</button></div>
@@ -202,6 +219,17 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   <p class="foot">문제 출처: 사용자가 제공한 유통관리사 3급 필기 기출 10회분(2023.8.26 ~ 2026.8.22, comcbt.com 학생용 자료). 정답은 각 회차 정답표를 따릅니다.
     보기별 해설은 AI가 작성한 학습용 설명이며 공식 해설이 아닙니다.</p>
   <p class="best" id="best"></p>
+</section>
+
+<!-- 일시정지 -->
+<section id="pause" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="pause-card">
+    <h2 id="pause-title">⏸ 잠시 쉬는 중</h2>
+    <p id="pause-info"></p>
+    <p class="pause-note">지금까지 푼 문제는 저장되어 있어요. 나중에 시작 화면의 <b>이어하기</b>로 계속할 수 있어요.</p>
+    <button id="btn-resume-now" type="button">▶ 계속하기</button>
+    <button id="btn-save-exit" type="button">💾 저장하고 처음 화면으로</button>
+  </div>
 </section>
 
 <!-- 손님 질문 -->
@@ -621,7 +649,7 @@ window.Stages = function Stages(A, g) {
 
 </script>
 <script>
-// 하나로마트 기출 영업: 계산대 손님이 묻는 유통관리사 3급 기출문제에 답한다.
+// 유통관리 실전 게임: 계산대 손님이 묻는 유통관리사 3급 기출문제에 답한다.
 (() => {
   'use strict';
   const BANK = window.EXAM_BANK || [];
@@ -629,10 +657,10 @@ window.Stages = function Stages(A, g) {
   const canvas = $('scene'), g = canvas.getContext('2d');
   const A = window.Art(g);
   const ST = window.Stages(A, g);
-  const STAGE_LEN = 10, STORE_STAGE = 'examMart.stage';
+  const STAGE_LEN = 10, STORE_STAGE = 'examMart.stage', STORE_SAVE = 'examMart.save';
   const MARKS = ['①', '②', '③', '④', '⑤'];
   const WORLD = { w: 1280, h: 720 };
-  const RUN_LENGTH = 20, HEARTS = 3, PATIENCE_SEC = 90;
+  const RUN_LENGTH = 10, HEARTS = 3, PATIENCE_SEC = 90;
   const POINTS_FIRST = 100, POINTS_SECOND = 40, COMBO_BONUS = 10;
   const STORE_WRONG = 'examMart.wrong', STORE_BEST = 'examMart.best', STORE_MUTE = 'examMart.mute';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -668,12 +696,43 @@ window.Stages = function Stages(A, g) {
   let lastSetup = null;    // 다시 하기용
   let timerId = 0;
   let nextSetup = null;    // 결과 화면 첫 버튼이 시작할 영업
+  let paused = false;
   const usedIds = new Set();
   const unlocked = () => Math.min(ST.list.length - 1, Math.max(0, load(STORE_STAGE, 0) | 0));
   const scene = { cust: null, queue: [], mood: 0, say: '', fx: [], leaving: null, t0: 0 };
 
   function shuffle(a, seed = Math.random) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(seed() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
   const examLabel = (d) => { const [y, m, dd] = d.split('-'); return `${y}년 ${+m}월 ${+dd}일`; };
+
+  // ---------- 중간 저장 ----------
+  // 손님이 올 때와 답이 정해질 때마다 자동 저장한다. 이어하면 아직 답하지 않은 손님부터 다시 시작한다.
+  function snapshot(resumeIdx) {
+    if (!S || S.over) return;
+    save(STORE_SAVE, {
+      setup: S.setup, ids: S.qs.map((q) => q.id), idx: resumeIdx, hearts: S.hearts, score: S.score, combo: S.combo, maxCombo: S.maxCombo,
+      results: S.results, customers: S.customers, used: [...usedIds], timer: timerOn(), at: Date.now(),
+    });
+  }
+  const clearSave = () => { try { localStorage.removeItem(STORE_SAVE); } catch { /* 무시 */ } };
+  function readSave() {
+    const d = load(STORE_SAVE, null);
+    if (!d || !Array.isArray(d.ids) || !d.setup) return null;
+    const byId = new Map(BANK.map((q) => [q.id, q]));
+    const qs = d.ids.map((id) => byId.get(id));
+    if (qs.some((q) => !q) || d.idx >= qs.length || (d.hearts !== null && d.hearts <= 0)) return null;
+    return { ...d, qs };
+  }
+  function resumeSaved() {
+    const d = readSave(); if (!d) { clearSave(); refreshStart(); toast('이어할 영업이 없어요.'); return; }
+    d.used.forEach((id) => usedIds.add(id));
+    $('opt-timer').checked = !!d.timer;
+    lastSetup = d.setup;
+    S = { setup: d.setup, qs: d.qs, idx: d.idx, hearts: d.hearts, score: d.score, combo: d.combo, maxCombo: d.maxCombo,
+      results: d.results, tried: [], resolved: false, left: PATIENCE_SEC, over: false, customers: d.customers };
+    scene.leaving = null; scene.fx = [];
+    show('ask'); nextCustomer(true);
+    toast(`이어서 시작해요: 손님 ${d.idx + 1}/${d.qs.length}`);
+  }
 
   function makeRun(setup) {
     let qs = [];
@@ -701,7 +760,7 @@ window.Stages = function Stages(A, g) {
   function start(setup) {
     const run = makeRun(setup);
     if (!run.qs.length) { toast(setup.mode === 'wrong' ? '오답 노트가 비어 있어요. 먼저 영업을 해 보세요!' : '문제를 찾지 못했어요.'); return; }
-    lastSetup = setup; S = run;
+    lastSetup = setup; S = run; clearSave();
     scene.queue = run.customers.slice(1, 4); scene.leaving = null; scene.fx = [];
     show('ask'); nextCustomer(true);
     if (setup.mode === 'stage') banner(setup.stage);
@@ -725,10 +784,11 @@ window.Stages = function Stages(A, g) {
     scene.queue = S.customers.slice(S.idx + 1, S.idx + 4);
     scene.mood = 0; scene.say = '저기요, 하나 물어봐도 될까요?';
     SFX.door();
+    snapshot(S.idx);
     renderAsk();
     if (timerOn()) {
       timerId = setInterval(() => {
-        if (S.resolved) return;
+        if (S.resolved || paused) return;
         S.left -= 1; renderTimer();
         if (S.left <= 0) resolve(0, true);
       }, 1000);
@@ -810,6 +870,7 @@ window.Stages = function Stages(A, g) {
       scene.mood = -1; scene.say = timeout ? '너무 오래 걸리네요… 다음에 올게요.' : '에이, 다른 데 물어볼게요…';
       SFX.leave(); burst('💧', '#6c9bd2', S.hearts !== null ? '만족 −1' : '');
     }
+    snapshot(S.idx + 1);
     renderReview(q, ok, first, timeout); renderHud(); renderTimer();
   }
 
@@ -839,7 +900,7 @@ window.Stages = function Stages(A, g) {
 
   // ---------- 결과 ----------
   function finish() {
-    clearInterval(timerId);
+    clearInterval(timerId); setPaused(false); clearSave();
     S.over = true; scene.cust = null; scene.queue = [];
     const R = S.results, n = R.length, firstN = R.filter((r) => r.first).length, okN = R.filter((r) => r.ok).length;
     const closed = S.hearts !== null && S.hearts <= 0;
@@ -905,7 +966,10 @@ window.Stages = function Stages(A, g) {
       return b;
     }));
     $('btn-stage').querySelector('span').textContent = `${u + 1}단계 ${ST.list[u].name}부터 · 단계마다 손님 ${STAGE_LEN}명 · 하트 3개`;
-    $('wrong-count').textContent = `저장된 오답 ${wrongSet().size}문제를 손님으로 (최대 20명) · 하트 3개`;
+    $('wrong-count').textContent = `저장된 오답 ${wrongSet().size}문제를 손님으로 (최대 ${RUN_LENGTH}명) · 하트 3개`;
+    const sv = readSave();
+    $('btn-resume').hidden = !sv;
+    if (sv) $('resume-info').textContent = `${modeName(sv.setup)} · 손님 ${sv.idx + 1}/${sv.qs.length}부터${sv.hearts !== null ? ` · 하트 ${sv.hearts}개` : ''} · ${sv.score.toLocaleString('ko-KR')}점 (새로 시작하면 지워져요)`;
     const best = load(STORE_BEST, {}), parts = [];
     if (load('examMart.allClear', false)) parts.push('모든 매장 통과 기록 있음');
     const ex = Object.keys(best).filter((k) => k.startsWith('exam-')).length;
@@ -921,6 +985,15 @@ window.Stages = function Stages(A, g) {
     $('btn-stage').addEventListener('click', () => start({ mode: 'stage', stage: unlocked() }));
     $('btn-next').addEventListener('click', () => nextCustomer());
     $('btn-again').addEventListener('click', () => start(nextSetup || lastSetup));
+    $('btn-resume').addEventListener('click', resumeSaved);
+    $('btn-pause').addEventListener('click', () => { if (S && !S.over) setPaused(true); });
+    $('btn-resume-now').addEventListener('click', () => setPaused(false));
+    $('btn-save-exit').addEventListener('click', () => {
+      if (S && !S.over) snapshot(S.resolved ? S.idx + 1 : S.idx);
+      setPaused(false); clearInterval(timerId); S = null; scene.cust = null; scene.queue = []; show('start'); refreshStart();
+      toast('저장했어요. 이어하기로 계속할 수 있어요.');
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over && !$('ask').hidden) setPaused(true); });
     $('btn-home').addEventListener('click', () => { S = null; scene.cust = null; scene.queue = []; show('start'); refreshStart(); });
     $('btn-quit').addEventListener('click', () => {
       if (!S || S.over) return;
@@ -932,12 +1005,19 @@ window.Stages = function Stages(A, g) {
     $('btn-sound').addEventListener('click', () => { muted = !muted; save(STORE_MUTE, muted); if (S) renderHud(); else $('btn-sound').textContent = muted ? '🔇' : '🔊'; });
     window.addEventListener('keydown', (e) => {
       if (!S || $('ask').hidden) return;
+      if (paused) { if (e.key === 'Escape' || e.key === 'Enter') { setPaused(false); e.preventDefault(); } return; }
+      if (e.key === 'Escape' || e.key === 'p') { setPaused(true); e.preventDefault(); return; }
       if (/^[1-5]$/.test(e.key) && !S.resolved) { pick(Number(e.key)); e.preventDefault(); }
       else if (e.key === 'Enter' && S.resolved && !$('btn-next').hidden) { nextCustomer(); e.preventDefault(); }
     });
     refreshStart(); show('start');
   }
 
+  function setPaused(on) {
+    paused = on; $('pause').hidden = !on;
+    if (on && S) $('pause-info').textContent = `${modeName(S.setup)} · 손님 ${Math.min(S.idx + 1, S.qs.length)}/${S.qs.length}${S.hearts !== null ? ` · 하트 ${S.hearts}개` : ''} · ${S.score.toLocaleString('ko-KR')}점`;
+    if (on) $('btn-resume-now').focus();
+  }
   function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('on'), 2200); }
   function burst(sym, color, text) { scene.fx.push({ sym, color, text, t: performance.now() }); }
 
@@ -1025,7 +1105,7 @@ window.Stages = function Stages(A, g) {
   }
 
   resize(); initStart(); requestAnimationFrame(draw);
-  window.ExamMart = { state: () => S, start, pick, next: () => nextCustomer() }; // 점검용
+  window.ExamMart = { state: () => S, start, pick, next: () => nextCustomer(), paused: () => paused }; // 점검용
 })();
 
 </script>
