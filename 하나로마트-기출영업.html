@@ -1,9 +1,10 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>하나로마트 기출 영업 · 유통관리사 3급</title>
+<title>하나로마트 기출 영업</title>
+<meta name="claude:search" content="유통관리사 3급 필기 기출문제 450문제로 만든 마트 계산대 배경의 문제 풀이 게임입니다. 손님이 묻는 기출문제에 보기 다섯 개 중 답을 고르고, 틀리면 한 번 더 기회가 있으며 보기별 해설을 봅니다. 손그림 느낌의 캐릭터와 진열대가 있는 퀴즈 게임, 모의고사와 오답 노트 모드가 있습니다.">
 <style>
 [hidden] { display: none !important; }
 :root {
@@ -560,7 +561,13 @@ window.Art = function Art(g) {
     $('btn-next').addEventListener('click', () => nextCustomer());
     $('btn-again').addEventListener('click', () => start(lastSetup));
     $('btn-home').addEventListener('click', () => { S = null; scene.cust = null; scene.queue = []; show('start'); refreshStart(); });
-    $('btn-quit').addEventListener('click', () => { if (S && !S.over && confirm('영업을 그만하고 결과를 볼까요?')) finish(); });
+    $('btn-quit').addEventListener('click', () => {
+      if (!S || S.over) return;
+      const b = $('btn-quit');
+      if (b.dataset.armed) { delete b.dataset.armed; b.textContent = '그만하기'; finish(); return; }
+      b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 결과 보기';
+      setTimeout(() => { delete b.dataset.armed; b.textContent = '그만하기'; }, 3000);
+    });
     $('btn-sound').addEventListener('click', () => { muted = !muted; save(STORE_MUTE, muted); if (S) renderHud(); else $('btn-sound').textContent = muted ? '소리 꺼짐' : '소리 켜짐'; });
     window.addEventListener('keydown', (e) => {
       if (!S || $('ask').hidden) return;
