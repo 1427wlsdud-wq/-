@@ -34,7 +34,20 @@ button { font: inherit; cursor: pointer; }
 .mode { text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 18px; }
 .mode span { font-size: 14px; color: #6b5a48; }
 button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
-.mode[data-mode="today"] { background: #e6f4e8; border-color: var(--green); }
+.stage-pick { grid-column: 1 / -1; background: #e6f4e8; border-color: var(--green); }
+#btn-stage { text-align: left; background: var(--green); color: #fff; border: 0; border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 19px; }
+#btn-stage span { color: #e3f3e6; font-size: 14px; }
+#stage-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.stage-chip { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; min-height: 36px; }
+.stage-chip.now { border-color: var(--green); background: #fff8dc; }
+.stage-chip:disabled { opacity: .55; cursor: default; }
+#stage-banner { position: fixed; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--paper); border: 4px solid var(--green);
+  border-radius: 20px; padding: 18px 30px; text-align: center; box-shadow: 0 10px 0 rgba(47,125,62,.25); transition: opacity .4s; pointer-events: none; max-width: 90vw; }
+#stage-banner.off { opacity: 0; }
+#stage-banner p { margin: 0; }
+#banner-step { color: var(--green); font-weight: 800; font-size: 16px; }
+#banner-name { font-size: 34px; font-weight: 900; margin: 2px 0 6px !important; }
+#banner-intro { font-size: 16px; }
 .exam-pick { grid-row: span 2; }
 .exam-pick select, .exam-pick button { font: inherit; font-size: 16px; padding: 6px; border-radius: 8px; border: 2px solid var(--line); }
 .exam-pick button { background: var(--teal); color: #fff; font-weight: 800; border-color: var(--teal); }
@@ -137,6 +150,9 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   #start .sub { font-size: 13px; margin-bottom: 6px; }
   #start .how { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
   .modes { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  #btn-stage { font-size: 17px; padding: 8px 12px; }
+  #banner-name { font-size: 26px; }
+  #stage-banner { padding: 12px 22px; }
   .exam-pick { grid-row: span 2; }
   .mode { font-size: 16px; padding: 8px 10px; min-height: 52px; }
   .mode span { font-size: 12px; }
@@ -172,9 +188,9 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   <p class="sub">원통농협 하나로마트 · 실제 매장과 관계없는 가상의 교육용 상황입니다</p>
   <p class="how">계산대에 온 손님이 <b>유통관리사 3급 기출문제</b>를 물어봐요. 맞는 답을 골라 손님을 응대하세요.<br>
     틀리면 <b>한 번 더 기회</b>가 있고, 답이 정해지면 <b>보기마다 왜 맞고 틀리는지</b> 해설이 나와요.<br>
-    두 번 다 틀리면 손님이 실망해서 하트(손님 만족)가 하나 줄어요. 하트를 지키며 영업을 마치세요!</p>
+    두 번 다 틀리면 손님이 실망해서 하트(손님 만족)가 하나 줄어요.<br>손님 <b>10명</b>을 응대하면 <b>다음 매장</b>으로! 동네 슈퍼 → 편의점 → 하나로마트 → 전통시장 → 옷가게 → 가구점 → 할인매장 → 백화점 (8단계)</p>
   <div class="modes">
-    <button class="mode" data-mode="today" type="button"><b>오늘의 영업</b><span>10회분 450문제 중 무작위 20명 · 하트 3개</span></button>
+    <div class="mode stage-pick"><button id="btn-stage" type="button"><b>단계 영업 (매장 5곳)</b><span></span></button><div id="stage-list"></div></div>
     <button class="mode" data-mode="subject-유통상식" type="button"><b>유통상식 손님만</b><span>유통상식 200문제 중 무작위 20명 · 하트 3개</span></button>
     <button class="mode" data-mode="subject-판매 및 고객관리" type="button"><b>판매·고객관리 손님만</b><span>판매 및 고객관리 250문제 중 무작위 20명 · 하트 3개</span></button>
     <div class="mode exam-pick"><b>실전 영업 (회차 선택)</b><span>한 회차 45문제를 순서대로 · 하트 없이 끝까지 · 합격 판정</span>
@@ -215,6 +231,7 @@ button.mode:hover, button.mode:focus-visible { background: #fff3d6; }
   </div>
 </section>
 
+<div id="stage-banner" hidden aria-live="polite"><p id="banner-step"></p><p id="banner-name"></p><p id="banner-intro"></p></div>
 <div id="toast" aria-live="polite"></div>
 
 <script>
@@ -365,6 +382,245 @@ window.Art = function Art(g) {
 
 </script>
 <script>
+// 단계별 매장 환경. 단계마다 벽·바닥·계산대·직원 뒤 진열이 달라진다.
+// 휴대폰에서는 화면의 x 20~500, y 270~680 부분만 보이므로, 그 안(직원 뒤 벽과 계산대 주변)에 매장 특징을 꼭 그린다.
+window.Stages = function Stages(A, g) {
+  const LIST = [
+    { name: '동네 슈퍼', sign: '행복 동네 슈퍼', intro: '작은 동네 슈퍼에서 첫 영업을 시작해요.',
+      wall: ['#f7e7c1', '#eed49e'], floor: ['#d9b98a', '#cfae7d'], plank: true, counter: '#b98a5a', signBg: '#c0603b' },
+    { name: '24시 편의점', sign: '24시 편의점', intro: '밤에도 손님이 끊이지 않는 편의점이에요.',
+      wall: ['#f4f8fb', '#dfe9f1'], floor: ['#e3e8ec', '#d5dce2'], counter: '#9fc3dd', signBg: '#2f6fb0', night: true },
+    { name: '하나로마트', sign: '원통농협 하나로마트', intro: '농산물이 가득한 하나로마트예요.',
+      wall: ['#f6eedc', '#eadbbd'], floor: ['#e9dcc3', '#e2d3b6'], counter: '#c9a27a', signBg: '#2f7d3e' },
+    { name: '전통시장', sign: '원통 전통시장', intro: '활기찬 전통시장 가게예요. 흥정 손님도 많아요!',
+      wall: ['#bfe1f2', '#e6f2f6'], floor: ['#c9c2b6', '#bdb5a8'], counter: '#a8784a', signBg: '#a8402f', outdoor: true },
+    { name: '옷가게', sign: '원통 패션 옷가게', intro: '옷걸이와 마네킹이 있는 옷가게예요. 고객 응대가 중요해요!',
+      wall: ['#fbeef0', '#f3dce1'], floor: ['#efe6dc', '#e6dbcf'], plank: true, counter: '#d7a7b4', signBg: '#b0476a' },
+    { name: '가구점', sign: '편안한 가구점', intro: '소파와 장롱이 가득한 가구점이에요. 비싼 상품일수록 설명이 중요해요.',
+      wall: ['#efe4d2', '#e2d2b8'], floor: ['#b98a5a', '#ad7e50'], plank: true, counter: '#8a5f3c', signBg: '#6b4a2f' },
+    { name: '할인매장', sign: '알뜰 할인매장', intro: '박스째 쌓아 두고 싸게 파는 할인매장이에요. 손님이 정말 많아요!',
+      wall: ['#ffffff', '#eef1f4'], floor: ['#e7e9ec', '#dcdfe3'], counter: '#7a8a99', signBg: '#d9482b', big: true },
+    { name: '백화점', sign: '원통 백화점', intro: '마지막 단계! 고급 화장품과 명품이 있는 백화점이에요.',
+      wall: ['#fbf7ef', '#efe6d4'], floor: ['#f4efe6', '#e4dccd'], counter: '#e9dcc0', signBg: '#1f2d4d', marble: true },
+  ];
+
+  function background(st) {
+    // 벽(위)과 바닥(아래). 바닥은 계산대 높이(y 430)부터.
+    const wall = g.createLinearGradient(0, -100, 0, 430);
+    wall.addColorStop(0, st.wall[0]); wall.addColorStop(1, st.wall[1]);
+    g.fillStyle = wall; g.fillRect(-500, -500, 2400, 930);
+    for (let y = 430; y < 1100; y += 50) for (let x = -500; x < 1900; x += st.plank ? 150 : 50) {
+      g.fillStyle = (((x / 50) | 0) + ((y / 50) | 0)) % 2 === 0 ? st.floor[0] : st.floor[1];
+      g.fillRect(x + (st.plank && (y / 50) % 2 ? 75 : 0), y, st.plank ? 150 : 50, 50);
+      if (st.plank) { g.strokeStyle = 'rgba(110,80,50,0.25)'; g.lineWidth = 1; g.strokeRect(x + ((y / 50) % 2 ? 75 : 0), y, 150, 50); }
+    }
+    if (st.marble) { g.strokeStyle = 'rgba(160,140,110,0.35)'; g.lineWidth = 1.5;
+      for (let x = -400; x < 1800; x += 110) { g.beginPath(); g.moveTo(x, 440); g.quadraticCurveTo(x + 40, 520, x + 20, 600); g.quadraticCurveTo(x + 5, 650, x + 50, 720); g.stroke(); } }
+  }
+  function bigSign(st) { // 큰 화면에서만 보이는 간판
+    A.rr(110, 70, 440, 64, 14, st.signBg, A.shade(st.signBg, -0.3), 4);
+    A.label(st.sign, 330, 96, 30, '#fffaf0');
+    A.label('기출 영업 중 · 유통관리사 3급', 330, 122, 15, 'rgba(255,250,240,0.85)');
+  }
+  function door(x, y, glass, label = '입구') {
+    A.rr(x, y, 70, 170, 8, glass, A.LINE, 3);
+    g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 12, y + 20); g.lineTo(x + 30, y + 60); g.stroke();
+    A.label(label, x + 35, y - 12, 18, '#6b5a48');
+  }
+  function smallShelf(x, y, w, seed) { // 직원 뒤 낮은 벽 선반
+    A.box3d(x, y, w, 64, 8, '#d9c3a0', 8);
+    for (let i = 0, cx = x + 10; cx + 34 < x + w - 6; i++, cx += 40) A.product(cx, y + 10, 34, 40, ['#e9c46a', '#7fc8b8', '#e07a5f', '#9bc26b', '#f2a65a', '#8fb3de'][(seed + i) % 6], (seed + i) % 4);
+  }
+  function fridge(x, y, w, h, glow) { // 유리 냉장고: 칸마다 병과 캔
+    A.rr(x, y, w, h, 10, '#dfe7ec', A.LINE, 3);
+    A.rr(x + 8, y + 8, w - 16, h - 16, 6, glow, null);
+    for (let r = 0, ry = y + 14; ry + 34 < y + h - 8; r++, ry += 40) {
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x + 10, ry + 34, w - 20, 3);
+      for (let i = 0, cx = x + 14; cx + 30 < x + w - 10; i++, cx += 34) A.product(cx, ry, 30, 34, ['#e07a5f', '#7fc8b8', '#e9c46a', '#8fb3de'][(r + i) % 4], 1 + ((r + i) % 2));
+    }
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.moveTo(x + 14, y + 10); g.lineTo(x + 40, y + 10); g.lineTo(x + 16, y + h - 12); g.lineTo(x + 10, y + h - 12); g.fill();
+  }
+  function awning(x, y, w, colorA, colorB) { // 줄무늬 차양
+    const n = Math.ceil(w / 40);
+    for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? colorA : colorB; g.beginPath(); g.moveTo(x + i * 40, y); g.lineTo(x + i * 40 + 40, y); g.lineTo(x + i * 40 + 40, y + 34); g.quadraticCurveTo(x + i * 40 + 20, y + 50, x + i * 40, y + 34); g.fill(); }
+    g.strokeStyle = A.LINE; g.lineWidth = 2; g.strokeRect(x, y, n * 40, 2);
+  }
+  function crate(x, y, w, color, r = 12) { // 과일·채소 상자
+    A.box3d(x, y, w, 46, 10, '#b7875a', 6);
+    for (let i = 0, cx = x + r + 6; cx < x + w - r; i++, cx += r * 2 + 2) A.fruit(cx, y + 22 + (i % 2) * 4, r, Array.isArray(color) ? color[i % color.length] : color);
+  }
+  function priceTag(x, y, text) {
+    A.rr(x, y, 96, 30, 6, '#fffdf2', A.LINE, 2); A.label(text, x + 48, y + 15, 14, '#b8423c');
+  }
+
+  function rack(x, y, w, colors) { // 옷걸이 행거와 옷
+    g.strokeStyle = '#8a8f96'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y + 140); g.lineTo(x, y + 4); g.lineTo(x + w, y + 4); g.lineTo(x + w, y + 140); g.stroke();
+    for (let i = 0, cx = x + 16; cx < x + w - 12; i++, cx += 26) {
+      const c = colors[i % colors.length];
+      g.strokeStyle = A.LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, y + 4); g.lineTo(cx, y + 14); g.stroke();
+      g.fillStyle = c; g.beginPath(); g.moveTo(cx - 12, y + 16); g.lineTo(cx + 12, y + 16); g.lineTo(cx + 14, y + 26); g.lineTo(cx + 10, y + 28); g.lineTo(cx + 10, y + 80 + (i % 2) * 14); g.lineTo(cx - 10, y + 80 + (i % 2) * 14); g.lineTo(cx - 10, y + 28); g.lineTo(cx - 14, y + 26); g.closePath(); g.fill();
+      g.strokeStyle = A.shade(c, -0.35); g.lineWidth = 1.5; g.stroke();
+    }
+  }
+  function mannequin(x, y, color) {
+    g.fillStyle = '#efe2cf'; g.strokeStyle = A.LINE; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y + 16, 14, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = color; g.beginPath(); g.moveTo(x - 26, y + 36); g.lineTo(x + 26, y + 36); g.lineTo(x + 18, y + 120); g.lineTo(x - 18, y + 120); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#8a8f96'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y + 120); g.lineTo(x, y + 170); g.moveTo(x - 20, y + 172); g.lineTo(x + 20, y + 172); g.stroke();
+  }
+  function sofa(x, y, w, color) {
+    A.rr(x, y, w, 56, 14, color, A.LINE, 3);
+    A.rr(x - 8, y + 24, 26, 60, 10, A.shade(color, -0.12), A.LINE, 3); A.rr(x + w - 18, y + 24, 26, 60, 10, A.shade(color, -0.12), A.LINE, 3);
+    A.rr(x + 10, y + 44, w - 20, 40, 10, A.shade(color, 0.12), A.LINE, 3);
+    A.rr(x + 20, y + 12, 34, 28, 8, '#f2c14e', A.LINE, 2);
+    g.fillStyle = '#5a4030'; g.fillRect(x + 4, y + 84, 8, 10); g.fillRect(x + w - 12, y + 84, 8, 10);
+  }
+  function lamp(x, y) {
+    g.fillStyle = '#fff1c4'; g.strokeStyle = A.LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 24, y); g.lineTo(x + 32, y + 30); g.lineTo(x - 12, y + 30); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#5a4030'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 10, y + 30); g.lineTo(x + 10, y + 86); g.stroke();
+  }
+  function wardrobe(x, y, w, h) {
+    A.box3d(x, y, w, h, 12, '#a87a4f', 6);
+    g.strokeStyle = A.LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(x + w / 2, y + 6); g.lineTo(x + w / 2, y + h - 6); g.stroke();
+    g.fillStyle = '#e9c46a'; g.beginPath(); g.arc(x + w / 2 - 8, y + h / 2, 4, 0, Math.PI * 2); g.arc(x + w / 2 + 8, y + h / 2, 4, 0, Math.PI * 2); g.fill();
+  }
+  function pallet(x, y, w) { // 나무 팔레트와 쌓인 박스
+    g.fillStyle = '#b7875a'; g.fillRect(x, y + 96, w, 12); g.fillStyle = '#8a6440'; for (let px = x + 4; px < x + w; px += 40) g.fillRect(px, y + 108, 16, 8);
+    const cols = Math.floor(w / 56);
+    for (let c = 0; c < cols; c++) for (let r = 0; r < 2; r++) {
+      const bx = x + 4 + c * 56, by = y + 50 - r * 48;
+      A.box3d(bx, by, 52, 44, 8, ['#d7b48a', '#cfa77a', '#e0c095'][(c + r) % 3], 3);
+      g.strokeStyle = 'rgba(90,60,40,0.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx + 26, by + 2); g.lineTo(bx + 26, by + 14); g.stroke();
+    }
+  }
+  function escalator(x, y) {
+    g.fillStyle = '#c7ccd3'; g.strokeStyle = A.LINE; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x, y + 230); g.lineTo(x + 30, y + 230); g.lineTo(x + 90, y + 40); g.lineTo(x + 60, y + 40); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#7d8691'; g.lineWidth = 2;
+    for (let i = 1; i < 9; i++) { const t = i / 9; g.beginPath(); g.moveTo(x + 60 * t + 0, y + 230 - 190 * t); g.lineTo(x + 30 + 60 * t, y + 230 - 190 * t); g.stroke(); }
+    g.strokeStyle = '#2f3a45'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + 32, y + 228); g.lineTo(x + 92, y + 36); g.stroke();
+    A.label('에스컬레이터', x + 56, y + 20, 14, '#6b5a48');
+  }
+  function chandelier(x, y) {
+    g.strokeStyle = '#c9a14a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 300); g.lineTo(x, y - 10); g.stroke();
+    g.beginPath(); g.ellipse(x, y, 46, 12, 0, 0, Math.PI * 2); g.lineWidth = 3; g.stroke();
+    for (let i = -2; i <= 2; i++) { g.fillStyle = '#fff3c0'; g.beginPath(); g.arc(x + i * 20, y + 14 + (i % 2 ? 4 : 0), 6, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#c9a14a'; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = 'rgba(255,240,180,0.25)'; g.beginPath(); g.arc(x, y + 10, 44, 0, Math.PI * 2); g.fill();
+  }
+  function glassCase(x, y, w) { // 화장품·향수 유리 진열대
+    A.rr(x, y + 60, w, 40, 6, '#1f2d4d', A.LINE, 3);
+    A.rr(x, y, w, 62, 6, 'rgba(210,235,245,0.75)', A.LINE, 3);
+    for (let i = 0, cx = x + 14; cx + 16 < x + w - 8; i++, cx += 26) {
+      const c = ['#e8a0b4', '#c9a14a', '#9fc3dd', '#d9553f', '#c792ea'][i % 5];
+      if (i % 2) { A.rr(cx, y + 26, 16, 30, 4, c, A.LINE, 1.5); A.rr(cx + 4, y + 18, 8, 9, 2, '#c9a14a', A.LINE, 1.5); }
+      else { g.fillStyle = c; g.strokeStyle = A.LINE; g.lineWidth = 1.5; g.beginPath(); g.arc(cx + 8, y + 44, 11, 0, Math.PI * 2); g.fill(); g.stroke(); A.rr(cx + 4, y + 26, 8, 8, 2, '#c9a14a', A.LINE, 1.5); }
+    }
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + 8, y + 6, w * 0.3, 4);
+  }
+
+  const DRAW = [
+    // 1. 동네 슈퍼: 나무 벽 선반과 과자, 벽시계, 종이 달린 나무 문
+    (st) => {
+      background(st); bigSign(st);
+      door(14, 150, 'rgba(230,214,180,0.9)', '입구');
+      smallShelf(110, 296, 380, 3);
+      A.rr(440, 150, 54, 54, 27, '#fffaf0', A.LINE, 3); g.strokeStyle = A.LINE; g.lineWidth = 3; g.beginPath(); g.moveTo(467, 177); g.lineTo(467, 160); g.moveTo(467, 177); g.lineTo(480, 182); g.stroke();
+      A.shelf(620, 140, 300, 2); A.shelf(960, 140, 300, 5);
+      for (let i = 0; i < 4; i++) crate(640 + i * 150, 300, 130, ['#e8b23a', '#d9553f', '#9bc26b', '#f0c24b'][i]);
+    },
+    // 2. 편의점: 밤하늘 유리문, 직원 뒤 음료 냉장고, 파란 띠
+    (st) => {
+      background(st); bigSign(st);
+      g.fillStyle = '#2f6fb0'; g.fillRect(-500, 252, 2400, 16);
+      A.rr(14, 150, 70, 170, 8, '#1f2d4d', A.LINE, 3);
+      g.fillStyle = '#fff'; [[30, 175], [60, 200], [42, 240], [70, 260]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); });
+      g.fillStyle = '#f5e27a'; g.beginPath(); g.arc(58, 178, 9, 0, Math.PI * 2); g.fill();
+      A.label('입구', 49, 138, 18, '#6b5a48');
+      fridge(110, 280, 180, 150, '#e9f6ff'); fridge(300, 280, 190, 150, '#fff6df');
+      fridge(620, 110, 200, 300, '#e9f6ff'); fridge(840, 110, 200, 300, '#e9f6ff'); fridge(1060, 110, 200, 300, '#fff6df');
+    },
+    // 3. 하나로마트: 직원 뒤 농산물 상자와 초록 띠
+    (st) => {
+      background(st); bigSign(st);
+      g.fillStyle = '#2f7d3e'; g.fillRect(-500, 262, 2400, 10);
+      door(14, 150, 'rgba(200,230,240,0.85)');
+      crate(110, 320, 180, ['#e8b23a', '#9bc26b'], 13); crate(300, 320, 190, ['#d9553f', '#f0c24b'], 13);
+      priceTag(140, 286, '강원 감자'); priceTag(340, 286, '사과 한 봉');
+      A.shelf(620, 120, 300, 1); A.shelf(960, 120, 300, 4);
+      A.produce(640, 300, 260); A.shelf(960, 290, 300, 7);
+    },
+    // 4. 전통시장: 하늘, 줄무늬 차양, 직원 뒤 생선·채소 좌판, 전구줄
+    (st) => {
+      background(st); bigSign(st);
+      g.fillStyle = 'rgba(255,255,255,0.8)'; [[160, 200], [420, 180], [800, 60], [1100, 90]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 50, 18, 0, 0, Math.PI * 2); g.ellipse(x + 34, y - 8, 30, 14, 0, 0, Math.PI * 2); g.fill(); });
+      awning(-20, 262, 540, '#d9553f', '#fff4e6'); awning(600, 150, 680, '#2f7d3e', '#fff4e6');
+      g.strokeStyle = '#5a4030'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 320); g.quadraticCurveTo(250, 345, 500, 320); g.stroke();
+      for (let i = 0; i < 9; i++) { const x = 20 + i * 58, y = 322 + Math.sin((i / 8) * Math.PI) * 16; g.fillStyle = ['#ffd75e', '#ff9e5e', '#9fe3a3'][i % 3]; g.beginPath(); g.arc(x, y + 6, 6, 0, Math.PI * 2); g.fill(); }
+      crate(110, 352, 170, ['#7fa8c9', '#9fb8cc'], 11); crate(300, 352, 190, ['#9bc26b', '#d9553f', '#e8b23a'], 11);
+      priceTag(400, 300, '한 바구니 5천원');
+      for (let i = 0; i < 4; i++) crate(640 + i * 155, 260, 135, [['#e8b23a', '#d9553f'], ['#9bc26b'], ['#f0c24b', '#e07a5f'], ['#b05a8a']][i], 12);
+    },
+    // 5. 옷가게: 탈의실 커튼, 옷걸이 행거 두 줄, 마네킹, 전신 거울
+    (st) => {
+      background(st); bigSign(st);
+      // 탈의실
+      A.rr(14, 150, 80, 200, 6, '#8a3f5c', A.LINE, 3);
+      for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#c8668a' : '#b4567a'; g.fillRect(20 + i * 17, 162, 17, 182); }
+      A.label('탈의실', 54, 138, 18, '#6b5a48');
+      rack(110, 290, 170, ['#e07a5f', '#8fb3de', '#f2c14e', '#9bc26b', '#c792ea']);
+      rack(350, 290, 140, ['#2f4858', '#f6f1e9', '#d9553f', '#7fc8b8']);
+      mannequin(1100, 170, '#d9553f'); mannequin(980, 170, '#8fb3de');
+      rack(620, 160, 320, ['#e07a5f', '#8fb3de', '#f2c14e', '#9bc26b', '#c792ea', '#2f4858']);
+      A.rr(140, 270, 90, 24, 6, '#fffdf2', A.LINE, 2); A.label('신상품', 185, 282, 14, '#b0476a');
+      A.rr(390, 270, 96, 24, 6, '#fffdf2', A.LINE, 2); A.label('1+1 티셔츠', 438, 282, 13, '#b0476a');
+    },
+    // 6. 가구점: 소파, 스탠드, 장롱, 액자
+    (st) => {
+      background(st); bigSign(st);
+      door(14, 150, 'rgba(230,214,180,0.9)');
+      // 액자
+      A.rr(120, 200, 110, 70, 4, '#fffaf0', '#8a5f3c', 6); g.fillStyle = '#9bc26b'; g.beginPath(); g.moveTo(128, 262); g.lineTo(160, 222); g.lineTo(190, 262); g.fill(); g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(205, 222, 9, 0, Math.PI * 2); g.fill();
+      sofa(100, 340, 190, '#6f9fbf');
+      lamp(105, 260);
+      wardrobe(360, 250, 130, 180);
+      A.rr(372, 270, 106, 24, 6, '#fffdf2', A.LINE, 2); A.label('원목 장롱', 425, 282, 14, '#b8423c');
+      sofa(640, 300, 260, '#c77d5a'); wardrobe(950, 120, 150, 290); lamp(1150, 220);
+      A.box3d(1140, 330, 130, 60, 12, '#a87a4f', 6);
+    },
+    // 7. 할인매장: 팔레트에 쌓인 박스, 노란 할인 간판, 카트
+    (st) => {
+      background(st); bigSign(st);
+      A.rr(100, 272, 146, 40, 8, '#ffe14d', A.LINE, 3); A.label('오늘만 할인!', 173, 292, 20, '#d9482b'); A.rr(352, 272, 140, 40, 8, '#ffe14d', A.LINE, 3); A.label('최대 50%', 422, 292, 20, '#d9482b');
+      pallet(110, 320, 170); pallet(310, 320, 180);
+      A.rr(190, 316, 60, 26, 13, '#d9482b', A.LINE, 2); A.label('30%', 220, 329, 15, '#fff');
+      A.rr(400, 316, 60, 26, 13, '#d9482b', A.LINE, 2); A.label('50%', 430, 329, 15, '#fff');
+      A.shelf(620, 40, 300, 1); A.shelf(960, 40, 300, 6); pallet(640, 260, 280); pallet(980, 260, 280);
+      // 카트
+      g.strokeStyle = '#6c7a86'; g.lineWidth = 4; g.strokeRect(24, 330, 70, 44);
+      for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(24 + i * 17, 330); g.lineTo(24 + i * 17, 374); g.stroke(); }
+      g.beginPath(); g.moveTo(94, 330); g.lineTo(108, 316); g.stroke();
+      g.fillStyle = '#3a3f45'; g.beginPath(); g.arc(36, 388, 7, 0, Math.PI * 2); g.arc(84, 388, 7, 0, Math.PI * 2); g.fill();
+      A.label('카트', 58, 312, 16, '#6b5a48');
+    },
+    // 8. 백화점: 에스컬레이터, 샹들리에, 화장품 유리 진열대, 금색 띠
+    (st) => {
+      background(st); bigSign(st);
+      g.fillStyle = '#c9a14a'; g.fillRect(-500, 256, 2400, 8);
+      escalator(18, 200);
+      chandelier(300, 268);
+      glassCase(110, 330, 150); glassCase(340, 330, 150);
+      A.rr(130, 296, 110, 24, 6, '#1f2d4d', '#c9a14a', 2); A.label('화장품', 185, 308, 14, '#f3e3b5');
+      A.rr(360, 296, 110, 24, 6, '#1f2d4d', '#c9a14a', 2); A.label('향수', 415, 308, 14, '#f3e3b5');
+      chandelier(800, 60); chandelier(1100, 60);
+      glassCase(640, 260, 260); glassCase(960, 260, 280);
+      for (let i = 0; i < 3; i++) mannequin(700 + i * 160, 60, ['#1f2d4d', '#b0476a', '#c9a14a'][i]);
+    },
+  ];
+  return { list: LIST, draw: (i) => DRAW[i](LIST[i]), counter: (i) => LIST[i].counter };
+};
+
+</script>
+<script>
 // 하나로마트 기출 영업: 계산대 손님이 묻는 유통관리사 3급 기출문제에 답한다.
 (() => {
   'use strict';
@@ -372,6 +628,8 @@ window.Art = function Art(g) {
   const $ = (id) => document.getElementById(id);
   const canvas = $('scene'), g = canvas.getContext('2d');
   const A = window.Art(g);
+  const ST = window.Stages(A, g);
+  const STAGE_LEN = 10, STORE_STAGE = 'examMart.stage';
   const MARKS = ['①', '②', '③', '④', '⑤'];
   const WORLD = { w: 1280, h: 720 };
   const RUN_LENGTH = 20, HEARTS = 3, PATIENCE_SEC = 90;
@@ -409,6 +667,9 @@ window.Art = function Art(g) {
   let S = null;            // 진행 중인 영업
   let lastSetup = null;    // 다시 하기용
   let timerId = 0;
+  let nextSetup = null;    // 결과 화면 첫 버튼이 시작할 영업
+  const usedIds = new Set();
+  const unlocked = () => Math.min(ST.list.length - 1, Math.max(0, load(STORE_STAGE, 0) | 0));
   const scene = { cust: null, queue: [], mood: 0, say: '', fx: [], leaving: null, t0: 0 };
 
   function shuffle(a, seed = Math.random) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(seed() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -416,7 +677,12 @@ window.Art = function Art(g) {
 
   function makeRun(setup) {
     let qs = [];
-    if (setup.mode === 'today') qs = shuffle(BANK).slice(0, RUN_LENGTH);
+    if (setup.mode === 'stage') {
+      // 이번 접속에서 이미 나온 문제는 되도록 다시 내지 않는다.
+      let pool = BANK.filter((q) => !usedIds.has(q.id));
+      if (pool.length < STAGE_LEN) { usedIds.clear(); pool = BANK; }
+      qs = shuffle(pool).slice(0, STAGE_LEN); qs.forEach((q) => usedIds.add(q.id));
+    } else if (setup.mode === 'today') qs = shuffle(BANK).slice(0, RUN_LENGTH);
     else if (setup.mode.startsWith('subject-')) qs = shuffle(BANK.filter((q) => q.subject === setup.mode.slice(8))).slice(0, RUN_LENGTH);
     else if (setup.mode === 'exam') qs = BANK.filter((q) => q.exam === setup.exam).sort((a, b) => a.no - b.no);
     else if (setup.mode === 'wrong') { const w = wrongSet(); qs = shuffle(BANK.filter((q) => w.has(q.id))).slice(0, RUN_LENGTH); }
@@ -426,7 +692,7 @@ window.Art = function Art(g) {
       customers: qs.map(() => ({ kind: A.KINDS[Math.floor(Math.random() * A.KINDS.length)], face: Math.floor(Math.random() * 6) })),
     };
   }
-  const modeName = (st) => st.mode === 'today' ? '오늘의 영업' : st.mode === 'exam' ? `실전 영업 · ${examLabel(st.exam)}`
+  const modeName = (st) => st.mode === 'stage' ? `${st.stage + 1}단계 · ${ST.list[st.stage].name}` : st.mode === 'today' ? '오늘의 영업' : st.mode === 'exam' ? `실전 영업 · ${examLabel(st.exam)}`
     : st.mode === 'wrong' ? '오답 손님' : `${st.mode.slice(8)} 손님`;
 
   // ---------- 화면 전환 ----------
@@ -438,6 +704,16 @@ window.Art = function Art(g) {
     lastSetup = setup; S = run;
     scene.queue = run.customers.slice(1, 4); scene.leaving = null; scene.fx = [];
     show('ask'); nextCustomer(true);
+    if (setup.mode === 'stage') banner(setup.stage);
+  }
+  function banner(i) {
+    const b = $('stage-banner'), st = ST.list[i];
+    $('banner-step').textContent = `${i + 1}단계 / ${ST.list.length}단계`;
+    $('banner-name').textContent = st.name;
+    $('banner-intro').textContent = `${st.intro} 손님 ${STAGE_LEN}명을 응대하면 다음 매장으로!`;
+    b.hidden = false; b.classList.remove('off');
+    clearTimeout(banner.id); banner.id = setTimeout(() => { b.classList.add('off'); banner.id = setTimeout(() => { b.hidden = true; }, 400); }, 2600);
+    SFX.end();
   }
 
   function nextCustomer(first = false) {
@@ -487,7 +763,7 @@ window.Art = function Art(g) {
   }
   function renderHud() {
     $('hud-mode').textContent = modeName(S.setup);
-    $('hud-count').textContent = `손님 ${Math.min(S.idx + 1, S.qs.length)}/${S.qs.length}`;
+    $('hud-count').textContent = `${S.setup.mode === 'stage' ? `${S.setup.stage + 1}단계 · ` : ''}손님 ${Math.min(S.idx + 1, S.qs.length)}/${S.qs.length}`;
     $('hud-hearts').hidden = S.hearts === null;
     if (S.hearts !== null) $('hud-hearts').textContent = `${'♥'.repeat(S.hearts)}${'♡'.repeat(HEARTS - S.hearts)}`;
     $('hud-score').textContent = `${S.score.toLocaleString('ko-KR')}점`;
@@ -566,10 +842,25 @@ window.Art = function Art(g) {
     clearInterval(timerId);
     S.over = true; scene.cust = null; scene.queue = [];
     const R = S.results, n = R.length, firstN = R.filter((r) => r.first).length, okN = R.filter((r) => r.ok).length;
-    const closed = S.hearts !== null && S.hearts <= 0 && S.idx + 1 < S.qs.length;
+    const closed = S.hearts !== null && S.hearts <= 0;
     const acc = S.qs.length ? firstN / S.qs.length : 0;
     const stars = closed ? 0 : acc >= 0.9 ? 3 : acc >= 0.7 ? 2 : acc >= 0.5 ? 1 : 0;
-    $('result-title').textContent = closed ? '영업 종료… 손님 만족이 바닥났어요' : n < S.qs.length ? '영업을 중간에 마쳤어요' : '영업 완료!';
+    const isStage = S.setup.mode === 'stage', si = S.setup.stage, cleared = !closed && n === S.qs.length;
+    const lastStage = isStage && si === ST.list.length - 1;
+    nextSetup = S.setup;
+    $('btn-again').textContent = '같은 방식으로 다시 하기';
+    if (isStage) {
+      if (cleared && !lastStage) {
+        save(STORE_STAGE, Math.max(unlocked(), si + 1));
+        nextSetup = { mode: 'stage', stage: si + 1 };
+        $('btn-again').textContent = `다음 단계로: ${si + 2}단계 ${ST.list[si + 1].name}`;
+      } else if (cleared) { save('examMart.allClear', true); nextSetup = { mode: 'stage', stage: 0 }; $('btn-again').textContent = '1단계부터 다시 영업하기'; }
+      else $('btn-again').textContent = `${si + 1}단계 ${ST.list[si].name} 다시 도전`;
+    }
+    $('result-title').textContent = isStage
+      ? (cleared ? (lastStage ? '모든 매장 영업 완료! 축하해요!' : `${si + 1}단계 ${ST.list[si].name} 통과!`)
+        : closed ? `${si + 1}단계 실패… 손님 만족 하트가 다 떨어졌어요` : '영업을 중간에 마쳤어요')
+      : closed ? '영업 종료… 손님 만족이 바닥났어요' : n < S.qs.length ? '영업을 중간에 마쳤어요' : '영업 완료!';
     $('result-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const lines = [
       `응대한 손님 ${n}명 / ${S.qs.length}명`,
@@ -587,6 +878,7 @@ window.Art = function Art(g) {
       const pass = a >= 40 && b >= 40 && avg >= 60;
       lines.push(`실전 판정: ${pass ? '합격' : '불합격'} (평균 ${avg.toFixed(1)}점 · 과목별 40점 이상, 평균 60점 이상이면 합격)`);
     }
+    if (isStage && !cleared) lines.unshift(`하트 3개 중 하나라도 남기고 손님 ${STAGE_LEN}명을 응대하면 통과예요.`);
     const ul = $('result-lines'); ul.replaceChildren(...lines.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
     const missed = R.filter((r) => !r.first).map((r) => BANK.find((q) => q.id === r.id));
     const box = $('result-wrong'); box.replaceChildren();
@@ -597,16 +889,25 @@ window.Art = function Art(g) {
       for (const q of missed) { const li = document.createElement('li'); li.textContent = `[${examLabel(q.exam)} ${q.no}번] ${q.question} → 정답 ${MARKS[q.answer - 1]} ${q.choices[q.answer - 1]}`; ol.append(li); }
       d.append(sm, ol); box.append(d);
     }
-    const best = load(STORE_BEST, {}), key = S.setup.mode === 'exam' ? `exam-${S.setup.exam}` : S.setup.mode;
+    const best = load(STORE_BEST, {}), key = S.setup.mode === 'exam' ? `exam-${S.setup.exam}` : S.setup.mode === 'stage' ? `stage-${S.setup.stage}` : S.setup.mode;
     if (!best[key] || S.score > best[key]) { best[key] = S.score; save(STORE_BEST, best); }
     SFX.end(); show('result'); renderHud(); refreshStart();
   }
 
   // ---------- 시작 화면 ----------
   function refreshStart() {
+    const u = unlocked(), box = $('stage-list');
+    box.replaceChildren(...ST.list.map((st, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'stage-chip';
+      b.disabled = i > u; b.textContent = i > u ? `🔒 ${i + 1}단계` : `${i + 1}단계 ${st.name}`;
+      if (i === u) b.classList.add('now');
+      b.addEventListener('click', () => start({ mode: 'stage', stage: i }));
+      return b;
+    }));
+    $('btn-stage').querySelector('span').textContent = `${u + 1}단계 ${ST.list[u].name}부터 · 단계마다 손님 ${STAGE_LEN}명 · 하트 3개`;
     $('wrong-count').textContent = `저장된 오답 ${wrongSet().size}문제를 손님으로 (최대 20명) · 하트 3개`;
     const best = load(STORE_BEST, {}), parts = [];
-    if (best.today) parts.push(`오늘의 영업 최고 매출 ${best.today.toLocaleString('ko-KR')}점`);
+    if (load('examMart.allClear', false)) parts.push('모든 매장 통과 기록 있음');
     const ex = Object.keys(best).filter((k) => k.startsWith('exam-')).length;
     if (ex) parts.push(`실전 영업 ${ex}개 회차 도전함`);
     $('best').textContent = parts.join(' · ');
@@ -617,8 +918,9 @@ window.Art = function Art(g) {
     sel.replaceChildren(...exams.map((e) => { const o = document.createElement('option'); o.value = e; o.textContent = `${examLabel(e)} 시험 (45문제)`; return o; }));
     document.querySelectorAll('button.mode').forEach((b) => b.addEventListener('click', () => start({ mode: b.dataset.mode })));
     $('btn-exam').addEventListener('click', () => start({ mode: 'exam', exam: sel.value }));
+    $('btn-stage').addEventListener('click', () => start({ mode: 'stage', stage: unlocked() }));
     $('btn-next').addEventListener('click', () => nextCustomer());
-    $('btn-again').addEventListener('click', () => start(lastSetup));
+    $('btn-again').addEventListener('click', () => start(nextSetup || lastSetup));
     $('btn-home').addEventListener('click', () => { S = null; scene.cust = null; scene.queue = []; show('start'); refreshStart(); });
     $('btn-quit').addEventListener('click', () => {
       if (!S || S.over) return;
@@ -666,27 +968,11 @@ window.Art = function Art(g) {
   window.addEventListener('resize', resize);
 
   function drawStore() {
-    g.fillStyle = '#efe6d4'; g.fillRect(-400, -400, WORLD.w + 800, WORLD.h + 800);
-    // 벽
-    const wall = g.createLinearGradient(0, 0, 0, 260); wall.addColorStop(0, '#f6eedc'); wall.addColorStop(1, '#eadbbd');
-    g.fillStyle = wall; g.fillRect(-400, -400, WORLD.w + 800, 660);
-    // 간판(글자만)
-    A.rr(110, 70, 440, 64, 14, '#2f7d3e', '#245f30', 4);
-    A.label('원통농협 하나로마트', 330, 96, 30, '#fffaf0');
-    A.label('기출 영업 중 · 유통관리사 3급', 330, 122, 15, '#dff0de');
-    // 바닥 타일
-    for (let y = 260; y < WORLD.h + 200; y += 60) for (let x = -400; x < WORLD.w + 400; x += 60) {
-      g.fillStyle = ((x + y) / 60) % 2 === 0 ? '#e9dcc3' : '#e2d3b6'; g.fillRect(x, y, 60, 60);
-    }
-    // 뒤쪽 진열대와 농산물
-    A.shelf(620, 120, 300, 1); A.shelf(960, 120, 300, 4);
-    A.produce(640, 300, 260); A.shelf(960, 290, 300, 7);
-    // 입구 문
-    A.rr(14, 150, 70, 170, 8, 'rgba(200,230,240,0.85)', A.LINE, 3);
-    A.label('입구', 49, 138, 18, '#6b5a48');
+    const i = S && S.setup.mode === 'stage' ? S.setup.stage : S ? 2 : unlocked();
+    ST.draw(i); scene.stage = i;
   }
   function drawCounter() {
-    A.box3d(70, 440, 420, 70, 40, '#c9a27a', 14);
+    A.box3d(70, 440, 420, 70, 40, ST.counter(scene.stage ?? 2), 14);
     // 계산기와 바구니
     A.rr(380, 400, 80, 52, 8, '#5d6d7a', A.LINE, 2); A.rr(390, 408, 60, 20, 4, '#bfe3d0', null);
     A.rr(110, 418, 90, 34, 8, '#e07a5f', A.LINE, 2);
