@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>반딧불이의 밤</title>
+<meta name="claude:search" content="An original arcade game where you steer a small firefly through a moonlit meadow, gathering glowing pollen to keep its light alive while dodging swooping bats. Play with a mouse, touch or arrow keys. Dark indigo night scene with a big moon, silhouetted grass and flowers, and soft glowing light trails. An endless score-chasing dodge-and-collect game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120f2e;--ink:#f4f0ff;--glow:#ffe066;--rose:#ff8fa3;--dim:#9c93d4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,Jua,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:12px 16px;pointer-events:none}
+#hud b{font-size:26px;font-weight:700;color:var(--glow);text-shadow:0 0 12px #ffcf3388}
+#hud span{color:var(--dim);font-size:14px}
+#meter{flex:1;max-width:320px;height:12px;border-radius:8px;background:#ffffff1a;overflow:hidden;margin-inline-start:auto}
+#fill{height:100%;width:100%;background:linear-gradient(90deg,#ffb703,var(--glow));box-shadow:0 0 12px var(--glow);transition:width .1s linear}
+#screen{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(circle at 50% 45%,#120f2e55,#120f2edd)}
+#screen.hide{display:none}
+#card{max-width:420px}
+h1{font-size:clamp(40px,9vw,60px);line-height:1.05;margin:0 0 10px;color:var(--glow);text-shadow:0 0 24px #ffcf3399}
+p{margin:0 0 18px;color:#d9d3ff}
+button{font:700 20px Fredoka,Jua,system-ui,sans-serif;color:#1b1440;background:var(--glow);border:0;border-radius:999px;padding:12px 36px;min-height:48px;cursor:pointer;box-shadow:0 0 24px #ffe06688}
+button:focus-visible{outline:3px solid var(--rose);outline-offset:4px}
+#best{margin-top:14px;color:var(--dim);font-size:15px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div id="hud"><b id="score">0</b><span id="combo"></span><div id="meter"><div id="fill"></div></div></div>
+<div id="screen"><div id="card">
+<h1 id="title">반딧불이의 밤</h1>
+<p id="msg">손가락, 마우스 또는 방향키로 반딧불이를 움직이세요. 꽃가루를 모아 불빛을 지키고, 박쥐는 피하세요.</p>
+<button id="go">시작</button>
+<div id="best"></div>
+</div></div>
+</div>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const $=i=>document.getElementById(i);
+const R=Math.random,TAU=Math.PI*2;
+const DRAIN=6,POLLEN_LIGHT=14,BAT_HIT=30,INVULN=1.4;
+let W=0,H=0,dpr=1,stars=[],grass=[],flowers=[];
+let st=null,best=0,ptr=null,keys={},last=0,running=false;
+try{best=+localStorage.getItem('firefly-best')||0}catch(e){}
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  stars=Array.from({length:Math.round(W*H/5000)},()=>({x:R()*W,y:R()*H*.7,r:R()*1.3+.3,t:R()*TAU}));
+  grass=Array.from({length:Math.ceil(W/7)},(_,i)=>({x:i*7+R()*4,h:20+R()*50,b:R()*TAU}));
+  flowers=Array.from({length:Math.ceil(W/90)},()=>({x:R()*W,h:50+R()*70,c:['#ff8fa3','#b8a1ff','#7fd1ff'][R()*3|0],b:R()*TAU}));
+}
+addEventListener('resize',resize);resize();
+
+function fresh(){return{px:W/2,py:H/2,vx:0,vy:0,light:100,score:0,combo:0,comboT:0,t:0,inv:0,pollen:[],bats:[],sparks:[],trail:[],batT:2,pT:0}}
+
+function spawnPollen(s){s.pollen.push({x:40+R()*(W-80),y:70+R()*(H-200),t:0,life:7+R()*3})}
+function spawnBat(s){
+  const left=R()<.5,lvl=Math.min(s.t/60,1);
+  s.bats.push({x:left?-40:W+40,y:60+R()*(H-200),vx:(left?1:-1)*(120+R()*100+lvl*160),a:R()*TAU,amp:30+R()*60,w:0});
+}
+function burst(s,X,Y,c,n){for(let i=0;i<n;i++){const a=R()*TAU,v=40+R()*140;s.sparks.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.6+R()*.4,c})}}
+
+function update(s,dt){
+  s.t+=dt;
+  // steering
+  let tx=s.px,ty=s.py;
+  if(ptr){tx=ptr.x;ty=ptr.y-30}
+  const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+  if(kx||ky){tx=s.px+kx*200;ty=s.py+ky*200}
+  s.vx+=((tx-s.px)*6-s.vx)*Math.min(dt*6,1);s.vy+=((ty-s.py)*6-s.vy)*Math.min(dt*6,1);
+  const sp=Math.hypot(s.vx,s.vy),mx=420;if(sp>mx){s.vx*=mx/sp;s.vy*=mx/sp}
+  s.px=Math.max(12,Math.min(W-12,s.px+s.vx*dt));s.py=Math.max(50,Math.min(H-20,s.py+s.vy*dt));
+  s.trail.push({x:s.px,y:s.py,l:.5});
+  s.trail=s.trail.map(p=>({...p,l:p.l-dt})).filter(p=>p.l>0);
+  // light
+  const lvl=Math.min(s.t/90,1);
+  s.light-=dt*(DRAIN+lvl*4);s.inv=Math.max(0,s.inv-dt);
+  s.comboT-=dt;if(s.comboT<=0)s.combo=0;
+  // pollen
+  s.pT-=dt;if(s.pT<=0&&s.pollen.length<5){spawnPollen(s);s.pT=.9+R()*.8}
+  s.pollen=s.pollen.filter(p=>{
+    p.t+=dt;
+    if(Math.hypot(p.x-s.px,p.y-s.py)<26){
+      s.combo++;s.comboT=2;s.score+=10*Math.min(s.combo,8);s.light=Math.min(100,s.light+POLLEN_LIGHT);
+      burst(s,p.x,p.y,'#ffe066',14);return false}
+    return p.t<p.life});
+  // bats
+  s.batT-=dt;if(s.batT<=0){spawnBat(s);s.batT=Math.max(.6,2.4-lvl*1.6)*(.6+R()*.8)}
+  s.bats=s.bats.filter(b=>{
+    b.x+=b.vx*dt;b.w+=dt*14;b.a+=dt*2.2;const by=b.y+Math.sin(b.a)*b.amp;b.cy=by;
+    if(!s.inv&&Math.hypot(b.x-s.px,by-s.py)<26){s.light-=BAT_HIT;s.inv=INVULN;s.combo=0;burst(s,s.px,s.py,'#ff8fa3',22)}
+    return b.x>-80&&b.x<W+80});
+  s.sparks=s.sparks.map(p=>({...p,x:p.x+p.vx*dt,y:p.y+p.vy*dt,vx:p.vx*.94,vy:p.vy*.94+20*dt,l:p.l-dt})).filter(p=>p.l>0);
+  if(s.light<=0){s.light=0;end()}
+}
+
+function glow(X,Y,r,c,a){const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,c.replace('A',a));g.addColorStop(1,c.replace('A',0));x.fillStyle=g;x.beginPath();x.arc(X,Y,r,0,TAU);x.fill()}
+
+function drawScene(t,light){
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0a24');g.addColorStop(.6,'#1d1850');g.addColorStop(1,'#2a1f5c');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const s of stars){x.globalAlpha=.4+.6*Math.abs(Math.sin(t*.8+s.t));x.fillStyle='#fff';x.fillRect(s.x,s.y,s.r,s.r)}
+  x.globalAlpha=1;
+  const mr=Math.min(W,H)*.13,mx=W*.78,my=H*.2;
+  glow(mx,my,mr*3,'rgba(255,240,200,A)',.18);
+  x.fillStyle='#fff4d6';x.beginPath();x.arc(mx,my,mr,0,TAU);x.fill();
+  x.fillStyle='#e8dcb855';[[-.3,-.2,.18],[.25,.1,.22],[-.05,.4,.12]].forEach(([a,b,r])=>{x.beginPath();x.arc(mx+a*mr,my+b*mr,r*mr,0,TAU);x.fill()});
+  // hills
+  x.fillStyle='#17123d';x.beginPath();x.moveTo(0,H);
+  for(let i=0;i<=W;i+=20)x.lineTo(i,H-90-Math.sin(i/W*5+1)*30);x.lineTo(W,H);x.fill();
+  // flowers
+  for(const f of flowers){const sw=Math.sin(t*1.2+f.b)*6,top=H-f.h;
+    x.strokeStyle='#0c0a26';x.lineWidth=2;x.beginPath();x.moveTo(f.x,H);x.quadraticCurveTo(f.x,H-f.h/2,f.x+sw,top);x.stroke();
+    glow(f.x+sw,top,16,'rgba(255,255,255,A)',.08*light);
+    x.fillStyle=f.c;for(let k=0;k<5;k++){const a=k/5*TAU+t*.2;x.beginPath();x.arc(f.x+sw+Math.cos(a)*5,top+Math.sin(a)*5,4,0,TAU);x.fill()}
+    x.fillStyle='#ffe066';x.beginPath();x.arc(f.x+sw,top,3,0,TAU);x.fill()}
+  // grass
+  x.strokeStyle='#0c0a26';x.lineWidth=3;x.beginPath();
+  for(const b of grass){const sw=Math.sin(t*1.5+b.b)*5;x.moveTo(b.x,H);x.quadraticCurveTo(b.x,H-b.h/2,b.x+sw,H-b.h)}
+  x.stroke();
+}
+
+function drawBat(b){
+  const f=Math.sin(b.w),X=b.x,Y=b.cy,d=Math.sign(b.vx);
+  x.fillStyle='#07061a';x.beginPath();
+  x.moveTo(X,Y);
+  x.quadraticCurveTo(X-14,Y-14*f-8,X-28,Y-10*f);x.quadraticCurveTo(X-20,Y+2,X-14,Y+2);x.quadraticCurveTo(X-8,Y+8,X,Y+4);
+  x.quadraticCurveTo(X+8,Y+8,X+14,Y+2);x.quadraticCurveTo(X+20,Y+2,X+28,Y-10*f);x.quadraticCurveTo(X+14,Y-14*f-8,X,Y);x.fill();
+  x.beginPath();x.ellipse(X,Y+1,7,9,0,0,TAU);x.fill();
+  x.beginPath();x.moveTo(X-5,Y-5);x.lineTo(X-3,Y-13);x.lineTo(X,Y-6);x.lineTo(X+3,Y-13);x.lineTo(X+5,Y-5);x.fill();
+  x.fillStyle='#ff4d6d';x.beginPath();x.arc(X+d*2-2,Y-1,1.6,0,TAU);x.arc(X+d*2+2,Y-1,1.6,0,TAU);x.fill();
+}
+
+function drawFly(s){
+  const L=s.light/100,flick=s.inv&&Math.floor(s.t*16)%2;
+  for(const p of s.trail)glow(p.x,p.y,10*p.l*2,'rgba(255,224,102,A)',p.l*.5*L);
+  if(flick)return;
+  glow(s.px,s.py,40+70*L,'rgba(255,224,102,A)',.25+.35*L);
+  const a=Math.atan2(s.vy,s.vx||1e-3)*.15,wf=Math.sin(s.t*40)*.5+.5;
+  x.save();x.translate(s.px,s.py);x.rotate(a);
+  x.fillStyle='rgba(220,230,255,.6)';
+  x.beginPath();x.ellipse(-4,-6,8,4+wf*3,-.6,0,TAU);x.ellipse(4,-6,8,4+wf*3,.6,0,TAU);x.fill();
+  x.fillStyle='#2b2250';x.beginPath();x.ellipse(0,-3,5,6,0,0,TAU);x.fill();
+  x.fillStyle=`rgb(255,${200+55*L|0},${80+40*L|0})`;x.beginPath();x.ellipse(0,6,5,7,0,0,TAU);x.fill();
+  x.strokeStyle='#2b2250';x.lineWidth=1.2;x.beginPath();x.moveTo(-2,-8);x.lineTo(-5,-14);x.moveTo(2,-8);x.lineTo(5,-14);x.stroke();
+  x.restore();
+}
+
+function draw(s,t){
+  const L=s?s.light/100:.8;drawScene(t,L);
+  if(!s)return;
+  for(const p of s.pollen){const fade=Math.min(1,p.t*3,(p.life-p.t)*2),bob=Math.sin(p.t*3)*4;
+    glow(p.x,p.y+bob,22,'rgba(255,240,150,A)',.5*fade);x.fillStyle=`rgba(255,250,210,${fade})`;x.beginPath();x.arc(p.x,p.y+bob,4,0,TAU);x.fill()}
+  for(const b of s.bats)drawBat(b);
+  for(const p of s.sparks){x.globalAlpha=Math.max(0,p.l);x.fillStyle=p.c;x.fillRect(p.x-1.5,p.y-1.5,3,3)}
+  x.globalAlpha=1;
+  drawFly(s);
+  if(L<.3){x.fillStyle=`rgba(5,4,20,${(.3-L)*1.6})`;x.fillRect(0,0,W,H)}
+}
+
+function hud(s){
+  $('score').textContent=s.score;$('fill').style.width=s.light+'%';
+  $('combo').textContent=s.combo>1?'×'+Math.min(s.combo,8)+' 연속':'';
+}
+
+function loop(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  if(running){update(st,dt);hud(st)}
+  draw(st,now/1000);
+  requestAnimationFrame(loop);
+}
+
+function start(){st=fresh();running=true;$('screen').classList.add('hide');hud(st)}
+function end(){
+  running=false;
+  const nb=st.score>best;if(nb){best=st.score;try{localStorage.setItem('firefly-best',best)}catch(e){}}
+  $('title').textContent=nb&&best>0?'최고 기록!':'불이 꺼졌어요';
+  $('msg').textContent=`${Math.round(st.t)}초 동안 빛 ${st.score}점을 모았어요.`;
+  $('go').textContent='다시 날기';showBest();$('screen').classList.remove('hide');$('go').focus();
+}
+function showBest(){$('best').textContent=best?'최고 기록: '+best:''}
+
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.addEventListener('pointerdown',e=>{ptr=pos(e)});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)ptr=pos(e)});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')ptr=null});
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault();if(!running&&(e.key===' '||e.key==='Enter')&&document.activeElement!==$('go'))start()});
+addEventListener('keyup',e=>{keys[e.key]=false});
+$('go').addEventListener('click',start);
+showBest();
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({best}));
+requestAnimationFrame(t=>{last=t;loop(t)});
+}
+</script>
+</body>
+</html>
